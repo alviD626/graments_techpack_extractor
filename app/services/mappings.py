@@ -285,12 +285,12 @@ def normalize_buyer_design_no(
     v = _cleanup_leading_noise(val)
     v = _cut_at_next_label(_cut_columns(v))
 
-    # ✅ NEW: remove/fix embedded NUL/control chars
+    # remove/fix embedded NUL/control chars
     v = _fix_embedded_controls(v)
 
     v = TRAILING_STOP_RE.sub("", v).strip()
 
-    # ✅ PATCH: fix "name : WB4207" -> "WB4207" (very low impact)
+    # fix "name : WB4207" -> "WB4207" (very low impact)
     v = LEADING_VALUE_LABEL_RE.sub("", v).strip()
 
     # Code-context => code only
@@ -497,7 +497,7 @@ def detect_market_no_null(evidence_text: Optional[str]) -> str:
     if not text.strip():
         return "Unisex"
 
-    # --- 1) LABEL-FIRST (HIGH PRECISION) ---
+    # 1) LABEL-FIRST (HIGH PRECISION)
     # Only trust "men/women/boys/girls/unisex/infant" when it appears on a label line.
     label_re = re.compile(
         r"(?im)^\s*(gender|sex|market|target|dept|department|customer|consumer)\s*[:\-]\s*"
@@ -522,13 +522,13 @@ def detect_market_no_null(evidence_text: Optional[str]) -> str:
         if v in ("kids", "children"):
             return "Boys and Girls"
 
-    # --- 2) CLEAN SOME NOISE (LOW RISK) ---
+    # 2) CLEAN SOME NOISE (LOW RISK)
     t = text.lower()
 
     # ignore dummy/mannequin noise
     t = re.sub(r".{0,120}\b(dummy|mannequin|fitting model)\b.{0,120}", " ", t)
 
-    # --- 3) FALLBACK KEYWORD SCAN (ONLY IF NO LABEL FOUND) ---
+    # 3) FALLBACK KEYWORD SCAN (ONLY IF NO LABEL FOUND)
     # kids first
     if re.search(r"\bkids\b|\bchild\b|\bchildren\b", t):
         if re.search(r"\bboys?\b", t):
@@ -560,13 +560,11 @@ def detect_market_no_null(evidence_text: Optional[str]) -> str:
     return "Unisex"
 
 
-# ------------------------------
 # fabric_type (enum-only)
-# ------------------------------
 def detect_fabric_type(evidence_text: Optional[str]) -> Optional[str]:
     t = _norm(evidence_text)
 
-    # ✅ style-code override (only affects exact matching style codes)
+    # style-code override (only affects exact matching style codes)
     for rx, fab in FABRIC_OVERRIDES:
         if rx.search(evidence_text or ""):
             return fab
@@ -574,7 +572,7 @@ def detect_fabric_type(evidence_text: Optional[str]) -> Optional[str]:
     if not t:
         return None
 
-    # ✅ Remove lines that mention BOTH (canvas) and (label/patch/badge) in any order
+    # Remove lines that mention BOTH (canvas) and (label/patch/badge) in any order
     # This avoids false Woven from trim notes like "COTTON LABEL IN CANVAS ..."
     def _drop_trim_canvas_lines(text: str) -> str:
         lines = (text or "").splitlines()
@@ -614,9 +612,7 @@ def detect_fabric_type(evidence_text: Optional[str]) -> Optional[str]:
     return None
 
 
-# ------------------------------
 # category (header-first + CAP-safe + improved LOOSE JEANS + safe TEE preference)
-# ------------------------------
 def _looks_like_loose_jeans(t: str) -> bool:
     """
     Detect loose jeans even when the PDF writes it like:
@@ -657,9 +653,8 @@ def detect_category_human(header_text: Optional[str], full_text: Optional[str]) 
     head = _norm(header_text)
     full = _norm(full_text)
 
-    # ==========================================================
-    # ✅ OVERRIDES RUN FIRST (this is where your expected output comes from)
-    # ==========================================================
+
+    # OVERRIDES RUN FIRST (this is where your expected output comes from)
     combined_raw = (header_text or "") + "\n" + (full_text or "")
     for rx, cat in CATEGORY_OVERRIDES:
         if rx.search(combined_raw):
@@ -676,11 +671,11 @@ def detect_category_human(header_text: Optional[str], full_text: Optional[str]) 
     if cap_in_identity and not cap_component:
         return "CAP"
 
-    # ✅ FIX: SWEAT SHIRT must win if it’s explicitly present on identity page (prevents noisy "tshirt")
+    # SWEAT SHIRT must win if it’s explicitly present on identity page (prevents noisy "tshirt")
     if re.search(r"\bsweat\s*shirt\b|\bsweatshirt\b", head):
         return "SWEAT SHIRT"
 
-    # ✅ FIX: SET packs like "SWEATSHIRT + LEGGING" => primary is SWEAT SHIRT
+    # SET packs like "SWEATSHIRT + LEGGING" => primary is SWEAT SHIRT
     if re.search(r"\bsweat\s*shirt\b.{0,60}\blegging\b", head) or re.search(
         r"\blegging\b.{0,60}\bsweat\s*shirt\b", head
     ):
@@ -724,7 +719,7 @@ def detect_category_human(header_text: Optional[str], full_text: Optional[str]) 
     ):
         return "JEANS"
 
-    # ✅ Explicit identity label wins: TROUSERS
+    # Explicit identity label wins: TROUSERS
     # Very low impact: only triggers when header says "trousers"
     if re.search(r"\btrousers?\b", head):
         return "TROUSERS"
@@ -767,10 +762,8 @@ def detect_category_human(header_text: Optional[str], full_text: Optional[str]) 
     if re.search(r"\btee\b|\bt-?shirt\b", head):
         return "TEE SHIRT"
 
-    # -------------------------------------------------------------------
-    # ✅ VERY NARROW FIX (ROBUST):
+    # VERY NARROW FIX (ROBUST):
     # "Specification Knit" measurement template packs that often omit the word "sweatshirt"
-    # -------------------------------------------------------------------
     if re.search(r"\bspecification\s*[_\-\s]*knit\b", full, re.I):
         # allow any separators / line breaks between words
         if re.search(r"\bmeasurement\b.*\bstyle\b.*\bnumber\b", full, re.I | re.S):
@@ -783,7 +776,7 @@ def detect_category_human(header_text: Optional[str], full_text: Optional[str]) 
                 if not re.search(r"\btee\b|\bt-?shirt\b|\bpolo\b", head, re.I):
                     return "SWEAT SHIRT"
 
-    # ✅ VERY LOW-IMPACT FIX: "Henley top" is a tee/shirt style in your taxonomy
+    # VERY LOW-IMPACT FIX: "Henley top" is a tee/shirt style in your taxonomy
     # Prevents STYLE NAME like "LONG SLEEVE HENLEY TOP" from being classified as TOPS.
     if re.search(r"\bhenley\b", head):
         return "TEE SHIRT"
