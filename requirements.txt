@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+python-dotenv
+openai
+pydantic
+python-multipart
+PyPDF2
+pdfminer.six
+PyMuPDF
+pdfplumber
